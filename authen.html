@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Up with MFA - KhaRiGude</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            background: #f5f7ff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .auth-box {
+            background: white;
+            width: 400px;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+        .auth-box h2 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+        .step-indicator {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 20px;
+        }
+        .auth-box input {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            box-sizing: border-box; /* Ensures padding doesn't affect width */
+        }
+        .auth-box button {
+            width: 100%;
+            padding: 12px;
+            background: #4f46e5;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            transition: background 0.3s;
+        }
+        .auth-box button:hover {
+            background: #4338ca;
+        }
+        .auth-box a {
+            display: block;
+            margin-top: 15px;
+            color: #4f46e5;
+            text-decoration: none;
+            font-size: 0.9em;
+        }
+        .auth-box a:hover {
+            text-decoration: underline;
+        }
+        
+        /* MFA Specific Styles */
+        .mfa-container {
+            margin-top: 20px;
+        }
+        .qr-placeholder {
+            background: #f0f0f0;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px auto;
+            width: 180px;
+            height: 180px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .qr-placeholder img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .secret-key {
+            font-family: monospace;
+            background: #eee;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.9em;
+            letter-spacing: 1px;
+            margin-bottom: 15px;
+            display: inline-block;
+        }
+        
+        /* Utility to hide sections */
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="auth-box">
+        <h2 id="form-title"><i class="fas fa-user-plus"></i> Create Account</h2>
+        <p class="step-indicator" id="step-text">Step 1 of 2: Account Details</p>
+
+        <form id="signup-form">
+            <input type="text" id="fullname" placeholder="Full Name" required>
+            <input type="email" id="email" placeholder="Email Address" required>
+            <input type="password" id="password" placeholder="Create Password" required>
+            
+            <button type="submit" id="signup-btn">Next: Setup Security</button>
+        </form>
+
+        <div id="mfa-section" class="hidden">
+            <p>Scan this QR code with your Authenticator App (Google Auth, Authy, etc.)</p>
+            
+            <div class="qr-placeholder">
+                <img id="qr-image" src="" alt="QR Code">
+            </div>
+
+            <p>Or enter this code manually:</p>
+            <div class="secret-key" id="secret-text">LOADING...</div>
+
+            <input type="text" id="mfa-token" placeholder="Enter 6-digit Code" maxlength="6" pattern="\d*">
+            
+            <button id="verify-btn">
+                <a href="login.html"></a>Verify & Complete Signup</button>
+        </div>
+
+        <div id="footer-links">
+            <a href="login.html">Already have an account? Login</a>
+            <a href="homePage.html">← Back to Home</a>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const signupForm = document.getElementById('signup-form');
+        const mfaSection = document.getElementById('mfa-section');
+        const formTitle = document.getElementById('form-title');
+        const stepText = document.getElementById('step-text');
+        const verifyBtn = document.getElementById('verify-btn');
+        const footerLinks = document.getElementById('footer-links');
+        
+        // State variables to hold data temporarily
+        let tempUserData = {};
+
+        // --- STEP 1: Handle Initial Signup ---
+        signupForm.addEventListener("submit", async function(e){
+            e.preventDefault();
+
+            const fullname = document.getElementById("fullname").value;
+            const email = document.getElementById("email").value;
+            const password = document.getElementById("password").value;
+
+            // 1. Simulate sending data to backend to create temp user & generate MFA secret
+            // In production: const response = await fetch('/api/signup-init', ...);
+            
+            console.log("Creating account for:", email);
+
+            try {
+                // SIMULATION: We pretend the server returned a secret and QR code URL
+                // In a real app, the server must generate the TOTP secret here.
+                const mockServerResponse = await mockBackendSignupInit(email);
+
+                if (mockServerResponse.success) {
+                    // Save user data for the next step (or rely on backend session)
+                    tempUserData = { email: email, secret: mockServerResponse.secret };
+
+                    // Transition UI to Step 2
+                    showMfaStep(mockServerResponse.qrUrl, mockServerResponse.secret);
+                } else {
+                    alert(mockServerResponse.message);
+                }
+            } catch (error) {
+                console.error("Signup error:", error);
+                alert("An error occurred. Please try again.");
+            }
+        });
+
+        // --- STEP 2: Handle MFA Verification ---
+        verifyBtn.addEventListener("click", async function() {
+            const token = document.getElementById("mfa-token").value;
+
+            if (token.length !== 6) {
+                alert("Please enter a valid 6-digit code.");
+                return;
+            }
+
+            try {
+                // SIMULATION: Sending the token to the backend to verify and finalize account
+                // In production: const response = await fetch('/api/verify-mfa', ...);
+                const result = await mockBackendVerify(token);
+
+                if (result.success) {
+                    alert("Account created and MFA secured successfully!");
+                    window.location.href = "homePage.html";
+                } else {
+                    alert("Invalid code. Please try again.");
+                }
+            } catch (error) {
+                alert("Verification failed.");
+            }
+        });
+
+        // --- UI Helper Functions ---
+        function showMfaStep(qrUrl, secret) {
+            // Hide Form, Show MFA
+            signupForm.classList.add("hidden");
+            footerLinks.classList.add("hidden"); // Hide links to focus user
+            mfaSection.classList.remove("hidden");
+
+            // Update Header
+            formTitle.innerHTML = '<i class="fas fa-shield-alt"></i> Secure Your Account';
+            stepText.innerText = "Step 2 of 2: Two-Factor Authentication";
+
+            // Populate MFA Data
+            document.getElementById("qr-image").src = qrUrl;
+            document.getElementById("secret-text").innerText = secret;
+        }
+
+        // --- MOCK BACKEND FUNCTIONS (Replace these with real fetch calls) ---
+        
+        async function mockBackendSignupInit(email) {
+            // Simulate network delay
+            return new Promise(resolve => {
+                setTimeout(() => {
+                    // We generate a fake QR code using a public API for demonstration
+                    // In production, your server generates the otpauth:// URL
+                    const fakeSecret = "JBSWY3DPEHPK3PXP"; 
+                    const otpAuthUrl = `otpauth://totp/Eduloom:${email}?secret=${fakeSecret}&issuer=Eduloom`;
+                    const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(otpAuthUrl)}`;
+
+                    resolve({
+                        success: true,
+                        secret: fakeSecret, // Displayed for manual entry
+                        qrUrl: qrApiUrl     // Displayed for scanning
+                    });
+                }, 1000);
+            });
+        }
+
+        async function mockBackendVerify(token) {
+            return new Promise(resolve => {
+                setTimeout(() => {
+                    // Accept any 6 digit code for this UI demo
+                    if (token && token.length === 6) {
+                        resolve({ success: true });
+                    } else {
+                        resolve({ success: false, message: "Invalid Code" });
+                    }
+                }, 800);
+            });
+        }
+
+    </script>
+</body>
+</html>
